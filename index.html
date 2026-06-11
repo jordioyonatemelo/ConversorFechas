@@ -167,10 +167,10 @@ input:focus { border-color: var(--accent); background: rgba(24,119,242,0.06); }
 /* Date→ms split picker */
 .dt-picker { display: none; flex-direction: column; gap: 8px; }
 .dt-picker.show { display: flex; }
-.dt-row { display: flex; gap: 8px; }
+.dt-row { display: flex; flex-direction: column; gap: 8px; }
 .dt-row input[type="date"],
 .dt-row input[type="time"] {
-  flex: 1; min-width: 0;
+  width: 100%;
   background: rgba(255,255,255,0.05);
   border: 1.5px solid var(--border);
   border-radius: 12px;
