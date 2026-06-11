@@ -164,6 +164,46 @@ input:focus { border-color: var(--accent); background: rgba(24,119,242,0.06); }
 .result-gold  .result-ms { color: var(--gold); }
 .result-green .result-ms { color: var(--green); }
 
+/* Date→ms split picker */
+.dt-picker { display: none; flex-direction: column; gap: 8px; }
+.dt-picker.show { display: flex; }
+.dt-row { display: flex; gap: 8px; }
+.dt-row input[type="date"],
+.dt-row input[type="time"] {
+  flex: 1; min-width: 0;
+  background: rgba(255,255,255,0.05);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 16px;
+  padding: 14px 12px;
+  outline: none;
+}
+.dt-row input[type="date"]:focus,
+.dt-row input[type="time"]:focus { border-color: var(--accent); background: rgba(24,119,242,0.06); }
+.dt-sec-wrap { display: flex; align-items: center; gap: 10px; }
+.dt-sec-label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+select.dt-sec {
+  flex: 1;
+  background: #1a2235;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  color: #e8edf5;
+  font-family: var(--mono);
+  font-size: 16px;
+  padding: 14px 12px;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+select.dt-sec:focus { border-color: var(--accent); background: #1a2a45; }
+select.dt-sec option {
+  background: #1a2235;
+  color: #e8edf5;
+}
+
 </style>
 </head>
 <body>
@@ -190,6 +230,16 @@ input:focus { border-color: var(--accent); background: rgba(24,119,242,0.06); }
     </div>
     <div class="card-body">
       <input id="i1" type="text" inputmode="numeric" placeholder="Pega los milisegundos aquí..." oninput="handleInput('i1','r1','gold')"/>
+      <div class="dt-picker" id="dt1">
+        <div class="dt-row">
+          <input type="date" id="dt1-date" oninput="handleDtInput('1','r1','gold')"/>
+          <input type="time" id="dt1-time" oninput="handleDtInput('1','r1','gold')"/>
+        </div>
+        <div class="dt-sec-wrap">
+          <span class="dt-sec-label">Segundos</span>
+          <select class="dt-sec" id="dt1-sec" onchange="handleDtInput('1','r1','gold')"></select>
+        </div>
+      </div>
       <div class="result result-gold" id="r1">
         <div class="result-weekday" id="r1w"></div>
         <div class="result-time"    id="r1t"></div>
@@ -210,6 +260,16 @@ input:focus { border-color: var(--accent); background: rgba(24,119,242,0.06); }
     </div>
     <div class="card-body">
       <input id="i2" type="text" inputmode="numeric" placeholder="Pega los milisegundos aquí..." oninput="handleInput('i2','r2','green')"/>
+      <div class="dt-picker" id="dt2">
+        <div class="dt-row">
+          <input type="date" id="dt2-date" oninput="handleDtInput('2','r2','green')"/>
+          <input type="time" id="dt2-time" oninput="handleDtInput('2','r2','green')"/>
+        </div>
+        <div class="dt-sec-wrap">
+          <span class="dt-sec-label">Segundos</span>
+          <select class="dt-sec" id="dt2-sec" onchange="handleDtInput('2','r2','green')"></select>
+        </div>
+      </div>
       <div class="result result-green" id="r2">
         <div class="result-weekday" id="r2w"></div>
         <div class="result-time"    id="r2t"></div>
@@ -225,40 +285,65 @@ input:focus { border-color: var(--accent); background: rgba(24,119,242,0.06); }
 <script>
 let currentMode = 'ms2date';
 
+// Populate seconds selects 00-59
+['dt1-sec','dt2-sec'].forEach(id => {
+  const sel = document.getElementById(id);
+  for (let s = 0; s < 60; s++) {
+    const o = document.createElement('option');
+    o.value = s;
+    o.textContent = String(s).padStart(2,'0');
+    sel.appendChild(o);
+  }
+});
+
 function setMode(mode) {
   currentMode = mode;
-  // Update buttons
   document.getElementById('btn-ms2date').classList.toggle('active', mode === 'ms2date');
   document.getElementById('btn-date2ms').classList.toggle('active', mode === 'date2ms');
 
-  // Update both inputs
-  [['i1','r1','gold'],['i2','r2','green']].forEach(([iId, rId, type]) => {
+  [['i1','r1','dt1'],['i2','r2','dt2']].forEach(([iId, rId, dtId]) => {
+    clearField(iId, rId, dtId);
     const input = document.getElementById(iId);
-    clearField(iId, rId);
+    const picker = document.getElementById(dtId);
     if (mode === 'ms2date') {
-      input.type = 'text';
-      input.inputMode = 'numeric';
-      input.placeholder = 'Pega los milisegundos aquí...';
+      input.style.display = '';
+      picker.classList.remove('show');
     } else {
-      input.type = 'datetime-local';
-      input.step = '1';
-      input.inputMode = '';
-      input.placeholder = '';
+      input.style.display = 'none';
+      picker.classList.add('show');
     }
-    input.oninput = () => handleInput(iId, rId, type);
   });
 
   document.getElementById('hint-text').textContent = mode === 'ms2date'
     ? 'Copia los milisegundos desde Firebase y pégalos en el campo'
-    : 'Selecciona una fecha y hora para obtener los milisegundos';
+    : 'Selecciona fecha, hora y segundos para obtener los milisegundos';
 }
 
 function handleInput(inputId, resultId, type) {
-  if (currentMode === 'ms2date') {
-    convertMsToDate(inputId, resultId, type);
-  } else {
-    convertDateToMs(inputId, resultId, type);
+  convertMsToDate(inputId, resultId, type);
+}
+
+function handleDtInput(num, resultId, type) {
+  const dateVal = document.getElementById('dt'+num+'-date').value;
+  const timeVal = document.getElementById('dt'+num+'-time').value;
+  const secVal  = document.getElementById('dt'+num+'-sec').value;
+  const box = document.getElementById(resultId);
+  if (!dateVal || !timeVal) { box.className = 'result result-' + type; return; }
+  const isoStr = dateVal + 'T' + timeVal + ':' + String(secVal).padStart(2,'0');
+  const ms = new Date(isoStr).getTime();
+  if (isNaN(ms)) {
+    box.className = 'result result-err show';
+    document.getElementById(resultId+'t').textContent = 'Fecha no válida';
+    document.getElementById(resultId+'w').textContent = '';
+    document.getElementById(resultId+'d').textContent = '';
+    document.getElementById(resultId+'m').textContent = '';
+    return;
   }
+  document.getElementById(resultId+'w').textContent = 'Milisegundos (timestamp)';
+  document.getElementById(resultId+'t').textContent = '';
+  document.getElementById(resultId+'d').textContent = '';
+  document.getElementById(resultId+'m').textContent = ms;
+  box.className = 'result result-' + type + ' show';
 }
 
 function convertMsToDate(inputId, resultId, type) {
@@ -282,31 +367,22 @@ function convertMsToDate(inputId, resultId, type) {
   box.className = 'result result-' + type + ' show';
 }
 
-function convertDateToMs(inputId, resultId, type) {
-  const val = document.getElementById(inputId).value;
-  const box = document.getElementById(resultId);
-  if (!val) { box.className = 'result result-' + type; return; }
-  const ms = new Date(val).getTime();
-  if (isNaN(ms)) {
-    box.className = 'result result-err show';
-    document.getElementById(resultId+'t').textContent = 'Fecha no válida';
-    document.getElementById(resultId+'w').textContent = '';
-    document.getElementById(resultId+'d').textContent = '';
-    document.getElementById(resultId+'m').textContent = '';
-    return;
-  }
-  document.getElementById(resultId+'w').textContent = 'Milisegundos (timestamp)';
-  document.getElementById(resultId+'t').textContent = '';
-  document.getElementById(resultId+'d').textContent = '';
-  document.getElementById(resultId+'m').textContent = ms;
-  box.className = 'result result-' + type + ' show';
-}
-
-function clearField(inputId, resultId) {
+function clearField(inputId, resultId, dtId) {
   document.getElementById(inputId).value = '';
+  if (dtId) {
+    document.getElementById(dtId+'-date').value = '';
+    document.getElementById(dtId+'-time').value = '';
+    document.getElementById(dtId+'-sec').value = '0';
+  }
   const box = document.getElementById(resultId);
   box.className = box.className.replace(' show','');
 }
+
+// Patch clear buttons to also clear dt pickers
+document.querySelectorAll('.btn-clear').forEach((btn, i) => {
+  const num = i + 1;
+  btn.onclick = () => clearField('i'+num, 'r'+num, 'dt'+num);
+});
 </script>
 </body>
 </html>
